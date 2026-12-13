@@ -19,7 +19,7 @@
 <h3>Movement and Interaction</h3><p>Use WASD or the arrow keys to move and the mouse to look. Aim at an object and left-click or press Space when the prompt appears. If the cursor is unlocked, drag to look around or turn with Q and E.</p>
 <h3>Finding Objectives</h3><p>Follow the gold marker to see your current target and its distance. If the target is off-screen, turn in the direction of the arrow.</p>
 <h3>Preparing and Delivering the Dose</h3><p>Open the reagent cabinet on the right and collect the □ Amber and ○ Moonwhite reagents. Insert them into the matching slots at the left workbench. Press the blue button to start the reaction. The purple button pauses or resumes it.</p>
-<p>When the reaction is complete, collect the dose from the green-lit tray at the front of the reactor. Drop it into the chute below the right side of the observation window. If containment fails, return to the cabinet for two emergency reagents. Make a neutralizer in the reactor, collect it, then aim at the specimen and left-click or press Space when it gets close. Use the central aisle and circle the workbenches to stay clear.</p>
+<p>When the reaction is complete, collect the dose from the green-lit tray at the front of the reactor. Drop it into the chute below the right side of the observation window. Then return to the exit beside the entrance, open it, and walk through.</p>
 <button id="rulesClose">Close Handbook</button>
 </article></section>
 <script>
@@ -34,7 +34,6 @@ let draw;
 const keys=new Set(), objects=[], hits=[], solids=[];
 const player={x:0,y:1.65,z:11,yaw:0,pitch:0};
 const state={active:false,paused:false,done:false,open:false,bag:[false,false],slots:[false,false],reaction:'idle',time:0,dose:false,delivered:false,echo:false,echoAt:0,clock:0,peek:0};
-const enemy={x:0,z:-12.8,heading:0,route:[],nextPath:0,health:3,hitAt:-10};
 let audio,muted=false, messageUntil=0, last=0, hover=null, lastStep=0;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const show=(message,seconds=3)=>{el('toast').textContent=message;el('toast').hidden=false;messageUntil=state.clock+seconds;};
@@ -124,12 +123,12 @@ model(-3.03,1.31,8.86,.22,.15,.22,'purple',{shine:.15});
 target([-3.35,1.38,8.91,.27,.3,.25],'Start the reactor',startReaction,undefined,'start');
 target([-3.03,1.38,8.91,.27,.3,.25],'Pause or resume the reaction',()=>{if(state.reaction==='run')state.reaction='hold';else if(state.reaction==='hold')state.reaction='run';else show('The reactor is idle.');sound(155);},undefined,'resume');
 const product=vessel(-3.62,1.21,8.92,'green',.32,.55);
-model(-3.62,1.16,8.94,.54,.09,.38,'steel');
+const pickupTray=model(-3.62,1.16,8.94,.54,.09,.38,'steel');
 const pickupLamp=model(-3.62,1.205,9.13,.42,.038,.07,'green',{shine:.72});
 pickupLamp.visible=()=>state.reaction==='ready';
 product.forEach(o=>o.shine=.36);
-product.forEach(o=>o.visible=()=>state.reaction==='ready'&&!state.dose);
-target([-3.62,1.47,8.97,.72,.67,.55],()=>state.delivered?'Collect the neutralizer':'Collect the dose',()=>{state.dose=true;state.reaction='taken';sound(460);show(state.delivered?'Neutralizer loaded. Aim at the specimen and click when the prompt appears.':'Dose collected. Follow the central drain to the observation window.');},()=>state.reaction==='ready','product');
+product.forEach(o=>o.visible=()=>state.reaction==='ready'&&!state.dose&&!state.delivered);
+target([-3.62,1.47,8.97,.72,.67,.55],'Collect the dose',()=>{state.dose=true;state.reaction='taken';sound(460);show('Dose collected. Follow the central drain to the observation window.');},()=>state.reaction==='ready','product');
 
 block(4.5,1.33,7.4,2.3,2.62,1.12,'steel');
 model(4.5,1.45,6.825,2.07,1.52,.09,'dark');
@@ -148,7 +147,7 @@ target([4.5,1.45,6.71,2.13,1.58,.18],'Open the reagent cabinet',()=>{state.open=
 target([5.46,1.48,6.59,.31,1.5,.12],'Close the reagent cabinet',()=>{state.open=false;sound(135);},()=>state.open);
 model(5.15,1.52,-.85,1.2,.64,.29,'dark');
 model(5.15,1.53,-.67,1,.44,.06,'blue',{shine:.26});
-target([5.15,1.53,-.55,1.23,.66,.34],'Check the monitoring log',()=>panel('Monitoring Log',state.delivered?'Containment failure. Mix an emergency neutralizer using the reserve reagents.':'The formula requires □ Amber and ○ Moonwhite. Both reagents are in the cabinet to the right of the entrance.'));
+target([5.15,1.53,-.55,1.23,.66,.34],'Check the monitoring log',()=>panel('Monitoring Log',state.delivered?'Dose received. Exit interlock released.':'The formula requires □ Amber and ○ Moonwhite. Both reagents are in the cabinet to the right of the entrance.'));
 const syringe=model(-4.2,1.19,1.79,.58,.12,.14,'white',{shape:'round'});
 const can=model(-5.25,1.41,1.4,.52,.56,.47,'white');
 const lid=model(-5.25,1.72,1.4,.56,.085,.49,'steel');
@@ -161,28 +160,6 @@ const glass=model(0,3.25,-13.49,9.9,3.45,.15,[.077,.15,.19],{shine:.05});
 for(const y of [1.48,5.02])model(0,y,-13.33,10.4,.24,.27,'brass');
 for(const x of [-5.12,5.12])model(x,3.24,-13.34,.28,3.55,.25,'brass');
 model(0,5.44,-13.24,8.9,.14,.26,'blue',{shine:.64});
-for(const x of [-5.28,5.28]){
- model(x,3.25,-13.20,.12,3.92,.27,'steel');
- for(let i=0;i<7;i++)model(x,1.52+i*.57,-13.04,.10,.10,.055,'brass',{shape:'ellipsoid',shine:.25});
-}
-for(const y of [1.28,5.17]){
- model(0,y,-13.30,10.88,.105,.36,'steel');
- model(0,y+.035,-13.10,10.62,.025,.08,'brass');
-}
-for(let i=0;i<8;i++){
- const x=-7+i*2;
- model(x,.023,-11.5,1.8,.023,.115,'brass').shine=.12;
- model(x,.047,-11.5,.95,.018,.07,'dark');
-}
-for(const z of [-8,-4,0,4,8]){
- for(const x of [-8.03,8.03]){
-  model(x,4.4,z,.21,.22,3.7,'steel');
-  model(x,4.68,z,.105,.105,3.7,'brass');
-  model(x,4.68,z-.85,.19,.19,.12,'dark');
-  model(x,4.68,z+.85,.19,.19,.12,'dark');
- }
-}
-
 const damp=[];
 for(let i=0;i<50;i++){
  const x=((i*177)%997)/997*9.53-4.76,y=1.6+((i*41)%97)/97*3.28;
@@ -211,11 +188,14 @@ target([3.3,1.26,-12.58,1.37,.73,.38],'Use the delivery chute',()=>{
  if(state.delivered){show('Dose received.');return;}
  if(!state.dose){show('Chute on standby. Insert a finished dose from the reactor.');return;}
  state.dose=false;state.delivered=true;state.deliveredAt=state.clock;chute.y=1.40;
- sound(87,.53,.16,'triangle');show('Dose received. Something is moving behind the glass.',3);
+ sound(87,.53,.16,'triangle');show('Dose received. The exit beside the entrance is unlocked.',5);
 },undefined,'chute');
-model(5.9,1.46,13.56,2.05,2.91,.24,'steel');
+const exitDoor=model(5.9,1.46,13.56,2.05,2.91,.24,'steel');
 const exitLight=model(5.9,3.14,13.42,.68,.17,.13,'red',{shine:.55});
-target([5.9,1.46,13.40,2.07,2.92,.47],'Check the exit door',()=>show('Exit locked by the containment interlock.'));
+target([5.9,1.46,13.40,2.07,2.92,.47],()=>state.delivered?'Open the exit door':'Check the exit door',()=>{
+ if(!state.delivered){show('Exit locked. Deliver the dose to release the interlock.');return;}
+ state.exitOpen=true;exitDoor.y=4.3;sound(105,.44,.12,'triangle');show('Exit open. Walk through to leave.');
+},()=>!state.exitOpen,'exit');
 
 const catX=7.29, stairNear=4.2, stairFar=-2.8, deck=2.9;
 for(let i=0;i<16;i++){
@@ -289,6 +269,7 @@ const doorPanel=[
  model(5.43,1.17,13.32,.31,.09,.15,'brass'),
  model(6.48,.81,13.397,.12,1.45,.08,'brass')
 ];
+doorPanel.forEach(o=>o.visible=()=>!state.exitOpen);
 for(const x of [-8.36,8.36]) for(let z=-12;z<13;z+=4){
  model(x,5.65,z+1.6,.14,.14,3.92,'brass');
  model(x,5.88,z+1.6,.095,.095,3.92,'steel');
@@ -313,108 +294,6 @@ for(const [i,x] of [-1.88,-2.59].entries()){
 syringe.shape='ellipsoid';
 for(const x of [-4.44,-4.56])ring(x,1.21,1.80,.13,.11,'white');
 model(-3.87,1.235,1.8,.18,.018,.018,'brass');
-
-// The breach uses the same room and stations; the new batch consumes reserve stock.
-const logHealth=document.createElement('small');
-el('goal').after(logHealth);
-const shards=Array.from({length:18},(_,i)=>{
- const o=model(Math.sin(i*17)*4.5,2+i%5*.57,-13.13,.16+i%3*.085,.31,.036,i%3?'glass':'blue',{angle:i*.62});
- o.origin=[o.x,o.y,o.z];o.visible=()=>state.breached;return o;
-});
-const emergency=[
- model(-2.42,2.21,8.19,.28,.12,.22,'red',{shine:.6}),
- model(4.49,2.67,6.78,.28,.11,.19,'red',{shine:.6}),
- model(0,5.43,-13.08,.53,.18,.18,'red',{shine:.65})
-];
-emergency.forEach(o=>o.visible=()=>state.breached);
-const anatomy=[
- [0,1.91,0,.50,.79,.30,'ellipsoid'],
- [0,2.36,.05,.22,.65,.23,'ellipsoid'],
- [0,2.77,.09,.58,.63,.45,'ellipsoid'],
- [-.117,2.83,.29,.108,.128,.065,'ellipsoid','dark'],
- [.117,2.83,.29,.108,.128,.065,'ellipsoid','dark'],
- [0,2.65,.28,.24,.052,.035,'ellipsoid','dark']
-];
-for(const side of [-1,1]){
- anatomy.push([side*.33,1.85,.03,.17,.66,.18,'ellipsoid'],[side*.43,1.39,.08,.14,.64,.15,'ellipsoid'],[side*.15,1.12,0,.22,.72,.24,'ellipsoid'],[side*.17,.51,.06,.16,.68,.17,'ellipsoid'],[side*.18,.16,.17,.21,.14,.38,'ellipsoid']);
- for(let f=0;f<3;f++)anatomy.push([side*(.38+.047*f),1.07-f*.028,.13,.043,.26+f*.034,.053,'ellipsoid']);
-}
-const bodies=anatomy.map(([x,y,z,w,h,d,shape,color])=>model(x,y,z,w,h,d,color||[.47,.46,.43],{shape,visible:()=>state.breached&&!state.victory}));
-target([0,1.54,-12.8,1.35,2.90,1.1],'Use the neutralizer',()=>{
- if(!state.breached||!state.dose||state.done)return;
- state.dose=false;state.victory=true;state.done=true;
- sound(54,.7,.19,'triangle');
- panel('Specimen Neutralized','The specimen is dead. The lab is silent again.');
-},()=>state.breached&&state.dose&&!state.done,'specimen');
-function breakContainment(){
- state.breached=true;state.breachAt=state.clock;
- state.open=false;state.bag.fill(false);state.slots.fill(false);state.reaction='idle';state.time=0;
- glass.visible=()=>false;
- damp.forEach(o=>o.visible=()=>false);
- creature.forEach(o=>o.visible=()=>false);
- [120,243,560,981].forEach((freq,i)=>sound(freq,.22+i*.08,.08,i%2?'square':'triangle'));
- show('CONTAINMENT BREACH. Run to the reagent cabinet and make a neutralizer.',5);
-}
-// Ground navigation uses the arena collision map and a short grid route around benches.
-const navW=33,navD=53;
-const gridPoint=i=>[(i%navW-16)*.5,(Math.floor(i/navW)-26)*.5];
-const gridIndex=(x,z)=>clamp(Math.round(x*2)+16,0,32)+clamp(Math.round(z*2)+26,0,52)*navW;
-const passable=(x,z)=>!(x>6.12&&z<4.4)&&!solids.some(o=>Math.abs(x-o.x)<o.w/2+.36&&Math.abs(z-o.z)<o.d/2+.36);
-function chaseRoute(start,goal){
- const previous=new Int16Array(navW*navD).fill(-1),queue=[start];
- previous[start]=start;
- let closest=start,best=Infinity;
- const [gx,gz]=gridPoint(goal);
- for(let j=0;j<queue.length;j++){
-  const i=queue[j], [x,z]=gridPoint(i),d=(x-gx)**2+(z-gz)**2;
-  if(d<best){closest=i;best=d;}
-  if(i===goal)break;
-  const col=i%navW;
-  for(const n of [col>0?i-1:-1,col<navW-1?i+1:-1,i-navW,i+navW]){
-   if(n<0||n>=previous.length||previous[n]>=0||!passable(...gridPoint(n)))continue;
-   previous[n]=i;queue.push(n);
-  }
- }
- const route=[];
- while(closest!==start){route.push(gridPoint(closest));closest=previous[closest];}
- return route.reverse();
-}
-function updateChase(dt){
- const age=state.clock-state.breachAt;
- for(let i=0;i<shards.length;i++){
-  const o=shards[i],t=Math.min(1.15,age);
-  o.x=o.origin[0]+Math.sin(i*5)*t*.65;o.y=Math.max(.045,o.origin[1]-t*t*5);o.z=o.origin[2]+t*(.8+(i%4)*.35);o.angle+=dt*(i%4-1);
- }
- if(age>1.2){
-  if(state.clock>enemy.nextPath){
-   enemy.route=chaseRoute(gridIndex(enemy.x,enemy.z),gridIndex(player.x,player.z));
-   enemy.nextPath=state.clock+.38;
-  }
-  while(enemy.route.length&&Math.hypot(enemy.route[0][0]-enemy.x,enemy.route[0][1]-enemy.z)<.18)enemy.route.shift();
-  const [x,z]=enemy.route[0]||[player.x,player.z];
-  const dx=x-enemy.x,dz=z-enemy.z,dist=Math.hypot(dx,dz);
-  if(dist>.025){
-   enemy.heading=Math.atan2(dx,dz);
-   const step=Math.min(dist,dt*(state.dose?2.58:2.34)),nx=enemy.x+dx/dist*step,nz=enemy.z+dz/dist*step;
-   if(passable(nx,nz)){enemy.x=nx;enemy.z=nz;}
-  }
- }
- const sin=Math.sin(enemy.heading),cos=Math.cos(enemy.heading);
- anatomy.forEach(([x,y,z],i)=>{
-  const o=bodies[i],stride=i>=6?Math.sin(state.clock*8+(i<14?0:Math.PI))*.19:0;
-  o.x=enemy.x+x*cos+(z+stride)*sin;o.z=enemy.z-x*sin+(z+stride)*cos;
-  o.y=y+Math.sin(state.clock*8)*.055;
-  o.angle=i>=6?stride:Math.sin(state.clock*3)*.047;
- });
- objectives.specimen.bounds[0]=enemy.x;objectives.specimen.bounds[2]=enemy.z;
- if(age>2.4&&player.y<2.55&&Math.hypot(player.x-enemy.x,player.z-enemy.z)<1.12&&state.clock-enemy.hitAt>2.25){
-  enemy.health--;enemy.hitAt=state.clock;sound(73,.33,.16,'triangle');
-  if(enemy.health===0){state.done=true;panel('Shift Lost','The specimen caught you. Restart the shift to try again.');return;}
-  show('The specimen hit you. Keep moving!',1.7);
- }
- logHealth.textContent='Condition  '+'●'.repeat(enemy.health)+'○'.repeat(3-enemy.health);
- for(const lamp of emergency)lamp.shine=.45+.35*Math.sin(state.clock*10);
-}
 
 function install(i){
  if(state.slots[i]){show('This slot is already loaded.');return;}
@@ -527,12 +406,12 @@ function ray(bounds,dir){
  return low;
 }
 function pick(){
- const dir=forward();let limit=state.breached&&state.dose?4.5:2.85, result=null;
+ const dir=forward();let limit=2.85, result=null;
  for(const o of solids)limit=Math.min(limit,ray([o.x,o.y,o.z,o.w,o.h,o.d],dir)+.015);
  for(const t of hits){
   if(!t.enabled())continue;
   const dist=ray(t.bounds,dir);
-  if(dist<limit&&(t===objectives.specimen||dist<2.85)){limit=dist;result=t;}
+  if(dist<limit){limit=dist;result=t;}
  }
  return result;
 }
@@ -564,15 +443,12 @@ function update(dt){
  }
  if(state.reaction==='run'){
   state.time+=dt;
-  if(state.time>=(state.breached?8:18)){state.time=state.breached?8:18;state.reaction='ready';sound(460,.48,.14);show(state.breached?'Neutralizer ready. Collect it from the green-lit tray.':'Reaction complete. Return to the reactor and collect the dose.',5);}
+  if(state.time>=18){state.time=18;state.reaction='ready';sound(460,.48,.14);show('Reaction complete. Return to the reactor and collect the dose.',5);}
  }
  if(state.delivered&&state.clock-state.deliveredAt>.8)chute.y=1.22;
- if(state.delivered&&!state.breached&&state.clock-state.deliveredAt>2.7)breakContainment();
- if(state.breached)updateChase(dt);
- if(state.done)return;
  light.shine=state.slots.every(Boolean)?(.39+.19*Math.sin(state.clock*5)):.12;
  windowReactor.shine=.12+state.time/18*.52;
- exitLight.color=palette.red;chuteLight.color=palette[state.delivered?'green':'white'];
+ exitLight.color=palette[state.delivered?'green':'red'];chuteLight.color=palette[state.delivered?'green':'white'];
  const creepy=state.delivered?1:(state.peek>state.clock?.55:.16);
  for(const o of creature){
   o.y=o.originY-creepy*.08+Math.sin(state.clock*1.2)*.035-(1-creepy)*.53;
@@ -586,21 +462,22 @@ function update(dt){
  lid.y=1.72+(jarAt+1>state.clock?Math.sin(Math.PI*(state.clock-jarAt))*.09:0);
  syringe.angle=syringeAt+.45>state.clock?Math.sin((state.clock-syringeAt)*24)*.13:0;
  for(const o of objects)if(o.gauge!==undefined)o.h=.44+state.time/18*(.7-o.gauge*.08)+(state.gaugeUntil>state.clock?Math.sin(state.clock*13)*.16:0);
+ if(state.exitOpen&&player.z>13.14&&Math.abs(player.x-5.9)<.83){
+  state.done=true;panel('Dose Delivered','The reaction is still ongoing.');return;
+ }
  hover=pick();
  el('hint').hidden=!hover;
  if(hover)el('hint').textContent='Left click · '+(typeof hover.label==='function'?hover.label():hover.label);
  el('toast').hidden=state.clock>=messageUntil;
  const stage=state.reaction;
  updateWaypoint();
- const inventory=[state.bag[0]&&'□ Amber',state.bag[1]&&'○ Moonwhite',state.dose&&(state.breached?'Neutralizer':'Finished Dose')].filter(Boolean);
+ const inventory=[state.bag[0]&&'□ Amber',state.bag[1]&&'○ Moonwhite',state.dose&&'Finished Dose'].filter(Boolean);
  el('tray').textContent=inventory.join(' · ')||'Empty';
- el('progress').hidden=stage!=='run'&&stage!=='hold';el('progress').max=state.breached?8:18;el('progress').value=state.time;
+ el('progress').hidden=stage!=='run'&&stage!=='hold';el('progress').value=state.time;
 }
 function currentObjective(){
- if(state.delivered&&!state.breached)return ['window','Observation Window','Step back from the observation window.'];
- if(state.breached&&state.dose)return ['specimen','Specimen','Aim at the specimen and use the neutralizer when it is in range.'];
- if(state.breached&&state.reaction==='run')return ['product','Neutralizer Brewing','Keep moving until the neutralizer is ready.'];
- if(state.breached&&state.reaction==='ready')return ['product','Neutralizer','Collect the neutralizer from the green-lit tray.'];
+ if(state.exitOpen)return ['exit','Walk through the exit','Walk through the open door to leave the lab.'];
+ if(state.delivered)return ['exit','Exit Door','Return to the entrance and open the exit door on the right.'];
  if(state.dose)return ['chute','Delivery Chute','Follow the central aisle to the delivery chute below the right side of the observation window.'];
  if(state.reaction==='ready')return ['product','Finished Dose','Return to the reactor on the left and collect the dose from the green-lit tray.'];
  if(state.reaction==='hold')return ['resume','Purple Pause Button','Press the purple button to resume the reaction.'];
@@ -614,7 +491,7 @@ function currentObjective(){
   const name=carried?'○ Moonwhite Slot':'□ Amber Slot';
   return ['slot'+carried,name,'Go to the reactor on the left and use the '+name+' to load the reagent.'];
  }
- if(!state.open)return ['cabinet',state.breached?'Emergency Reagents':'Reagent Cabinet',state.breached?'Get the reserve reagents from the cabinet and return to the reactor.':'The reagent cabinet is to the right of the entrance. Open it from the side facing the hall.'];
+ if(!state.open)return ['cabinet','Reagent Cabinet','The reagent cabinet is to the right of the entrance. Open it from the side facing the hall.'];
  const i=state.bag[missing]?1-missing:missing;
  const name=i?'○ Moonwhite Reagent':'□ Amber Reagent';
  return ['reagent'+i,name,'At the open cabinet, collect '+name+'。'];
